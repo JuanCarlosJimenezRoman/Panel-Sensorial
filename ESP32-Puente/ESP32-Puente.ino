@@ -3,15 +3,13 @@
 
 // ---------------- ESP-NOW ----------------
 typedef struct struct_message {
-  char tipo[20];        // "ANIMAL", "COLOR", "VOLUMEN"
+  char tipo[20];        // "ANIMAL", "COLOR"
   char contenido[30];   // nombre del animal/color
-  int numero;           // número para imagen o valor de volumen
-  uint8_t r, g, b;      // Valores RGB del color
+  int numero;           // número (no usado)
 } struct_message;
 
 struct_message receivedData;
 
-// ---------------- ENVIAR POR SERIAL AL ARDUINO ----------------
 // ---------------- ENVIAR POR SERIAL AL ARDUINO ----------------
 void enviarSerial(const char* contenido) {
   Serial.println(contenido); // Envía directamente el nombre
@@ -30,9 +28,11 @@ void OnDataRecv(const esp_now_recv_info *recv_info, const uint8_t *incomingData,
   Serial.println(receivedData.tipo);
   Serial.print("Contenido: ");
   Serial.println(receivedData.contenido);
+  Serial.print("Numero: ");
+  Serial.println(receivedData.numero);
   Serial.println("=============================");
 
-  // 👉 ENVIAR DIRECTAMENTE EL NOMBRE AL ARDUINO
+  // 👉 Enviar directamente el nombre al Arduino
   enviarSerial(receivedData.contenido);
 }
 
@@ -41,7 +41,7 @@ void inicializarESP_NOW() {
   WiFi.mode(WIFI_STA);
 
   Serial.println("\n════════ ESP32 MAC ════════");
-  delay(5000);
+  delay(2000);
   Serial.println(WiFi.macAddress());
   Serial.println("════════════════════════════\n");
   

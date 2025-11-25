@@ -113,7 +113,7 @@ void mostrarImagenSegunComando(String comando) {
 }
 
 // ===============================
-//    FUNCIÓN MOSTRAR BMP (igual que antes)
+//    FUNCIÓN MOSTRAR BMP
 // ===============================
 void mostrarBMP(const char *filename) {
   File bmpFile = SD.open(filename);

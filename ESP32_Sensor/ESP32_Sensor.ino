@@ -5,16 +5,13 @@
 #include <esp_now.h>
 #include <WiFi.h>
 
-// ---------------- MODO DE PRUEBA ----------------
-#define MODO_PRUEBA true  // ← CAMBIAR A false cuando tengas todos los componentes
-
 // ---------------- ESP-NOW ----------------
-uint8_t broadcastAddress[] = {0x6C, 0xC8, 0x40, 0x8B, 0xD1, 0xD8}; // MAC del ESP32 receptor
+uint8_t broadcastAddress[] = {0x44, 0x1D, 0x64, 0xFA, 0x5E, 0x30}; // MAC corregida
 
 typedef struct struct_message {
   char tipo[20];        // "animal" o "color"
   char contenido[20];   // nombre del animal/color
-  int numero;           // número para imagen (no usado)
+  int numero;           // número para imagen
 } struct_message;
 
 struct_message myData;
@@ -23,12 +20,10 @@ struct_message myData;
 #define RST_PIN 21
 #define SS_PIN 5
 MFRC522 rfid(SS_PIN, RST_PIN);
-bool rfidDisponible = false;
 
 // ---------------- DFPLAYER ----------------
 HardwareSerial mySerial(2);  // UART2
 DFRobotDFPlayerMini myDFPlayer;
-bool dfPlayerDisponible = false;
 
 // ---------------- POTENCIÓMETRO ----------------
 #define POT_PIN 34
@@ -72,67 +67,48 @@ const int NUM_TARJETAS = 15;
 // ---------------- VARIABLES ESP-NOW ----------------
 bool espNowListo = false;
 
+// ---------------- CALLBACK ESP-NOW ----------------
+void OnDataSent(const uint8_t *mac_addr, esp_now_send_status_t status) {
+  Serial.print("📡 Estado envio: ");
+  Serial.println(status == ESP_NOW_SEND_SUCCESS ? "✅" : "❌");
+}
+
 // ---------------- CONFIGURACIÓN ----------------
 void setup() {
   Serial.begin(115200);
-  
-  if (MODO_PRUEBA) {
-    Serial.println("🚀 =================================");
-    Serial.println("🚀       MODO PRUEBA ACTIVADO      ");
-    Serial.println("🚀 =================================");
-  }
 
-  // Inicializar DFPlayer (con manejo de errores)
-  if (!MODO_PRUEBA) {
-    mySerial.begin(9600, SERIAL_8N1, 25, 26);
-    Serial.println("🎵 Inicializando DFPlayer...");
-    if (!myDFPlayer.begin(mySerial)) {
-      Serial.println("❌ DFPlayer Mini no detectado!");
-      dfPlayerDisponible = false;
-    } else {
-      Serial.println("✅ DFPlayer Mini listo!");
-      myDFPlayer.volume(20);
-      dfPlayerDisponible = true;
-    }
-  } else {
-    Serial.println("🎵 [MODO PRUEBA] DFPlayer omitido");
+  // Inicializar DFPlayer PRIMERO (lo más importante)
+  mySerial.begin(9600, SERIAL_8N1, 25, 26);
+  Serial.println("🎵 Inicializando DFPlayer...");
+  if (!myDFPlayer.begin(mySerial)) {
+    Serial.println("❌ DFPlayer Mini no detectado!");
+    while (1);
   }
+  Serial.println("✅ DFPlayer Mini listo!");
+  myDFPlayer.volume(20);
 
-  // Inicializar RFID (con manejo de errores)
-  if (!MODO_PRUEBA) {
-    SPI.begin();
-    rfid.PCD_Init();
-    Serial.println("💳 RFID inicializado");
-    rfidDisponible = true;
-  } else {
-    Serial.println("💳 [MODO PRUEBA] RFID omitido");
-  }
+  // Inicializar RFID
+  SPI.begin();
+  rfid.PCD_Init();
+  Serial.println("💳 Acerca una tarjeta RFID al lector...");
 
-  // Configurar pines de botones y LEDs
+  // Configurar pines
+  pinMode(POT_PIN, INPUT);
   for (int i = 0; i < numBotones; i++) {
     pinMode(botones[i].pinBoton, INPUT_PULLUP);
     pinMode(botones[i].pinLed, OUTPUT);
     digitalWrite(botones[i].pinLed, LOW);
-    Serial.print("✅ Configurado botón: ");
-    Serial.println(botones[i].nombre);
   }
 
-  // Configurar potenciómetro
-  pinMode(POT_PIN, INPUT);
-
-  // INICIALIZAR ESP-NOW (siempre intentamos inicializarlo)
+  // INICIALIZAR ESP-NOW (después de todo lo crítico)
   inicializarESP_NOW();
-  
-  Serial.println("\n✅ Sistema listo para pruebas");
-  if (MODO_PRUEBA) {
-    Serial.println("💡 Presiona los botones para probar ESP-NOW");
-  }
 }
 
 // ---------------- INICIALIZAR ESP-NOW ----------------
 void inicializarESP_NOW() {
   WiFi.mode(WIFI_STA);
   
+  // Obtener y mostrar MAC address
   Serial.print("📡 MAC Address Local: ");
   Serial.println(WiFi.macAddress());
   
@@ -142,7 +118,7 @@ void inicializarESP_NOW() {
     return;
   }
 
-  // Configurar peer
+  // Configurar peer de forma más simple
   esp_now_peer_info_t peerInfo = {};
   memcpy(peerInfo.peer_addr, broadcastAddress, 6);
   peerInfo.channel = 0;
@@ -159,7 +135,7 @@ void inicializarESP_NOW() {
 }
 
 // ---------------- FUNCIÓN ENVIAR DATOS ----------------
-void enviarDatosESP_NOW(String tipo, String contenido) {
+void enviarDatosESP_NOW(String tipo, String contenido, int numero) {
   if (!espNowListo) {
     Serial.println("⚠️  ESP-NOW no disponible, omitiendo envío a pantalla");
     return;
@@ -168,55 +144,34 @@ void enviarDatosESP_NOW(String tipo, String contenido) {
   // Convertir String a char array para ESP-NOW
   tipo.toCharArray(myData.tipo, 20);
   contenido.toCharArray(myData.contenido, 20);
-  myData.numero = 0;
+  myData.numero = numero;
   
   esp_err_t result = esp_now_send(broadcastAddress, (uint8_t *) &myData, sizeof(myData));
   
   if (result == ESP_OK) {
-    Serial.print("📡 Enviado a pantalla: ");
+    Serial.print("📡 Enviado: ");
     Serial.print(tipo);
     Serial.print(" - ");
     Serial.println(contenido);
   } else {
-    Serial.print("❌ Error enviando datos ESP-NOW, código: ");
-    Serial.println(result);
-  }
-}
-
-// ---------------- REPRODUCIR SONIDO ----------------
-void reproducirSonido(int numeroSonido) {
-  if (MODO_PRUEBA) {
-    Serial.print("🔊 [MODO PRUEBA] Sonido simulador: ");
-    Serial.println(numeroSonido);
-    return;
-  }
-  
-  if (dfPlayerDisponible) {
-    myDFPlayer.play(numeroSonido);
-    Serial.print("🔊 Reproduciendo sonido: ");
-    Serial.println(numeroSonido);
-  } else {
-    Serial.print("🔊 [SIMULADO] Sonido: ");
-    Serial.println(numeroSonido);
+    Serial.println("❌ Error enviando datos ESP-NOW");
   }
 }
 
 // ---------------- LOOP PRINCIPAL ----------------
 void loop() {
   // ---- Control de volumen con potenciómetro ----
-  if (!MODO_PRUEBA && dfPlayerDisponible) {
-    int lecturaPot = analogRead(POT_PIN);
-    int volumenMapeado = map(lecturaPot, 0, 4095, 0, 30);
-    if (volumenMapeado != volumenActual) {
-      volumenActual = volumenMapeado;
-      myDFPlayer.volume(volumenActual);
-      Serial.print("🔊 Volumen: ");
-      Serial.println(volumenActual);
-    }
+  int lecturaPot = analogRead(POT_PIN);
+  int volumenMapeado = map(lecturaPot, 0, 4095, 0, 30);
+  if (volumenMapeado != volumenActual) {
+    volumenActual = volumenMapeado;
+    myDFPlayer.volume(volumenActual);
+    Serial.print("🔊 Volumen: ");
+    Serial.println(volumenActual);
   }
 
   // ---- Detección de tarjeta RFID ----
-  if (!MODO_PRUEBA && rfidDisponible && rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial()) {
+  if (rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial()) {
     String uidLeido = "";
     for (byte i = 0; i < rfid.uid.size; i++) {
       if (rfid.uid.uidByte[i] < 0x10) uidLeido += "0";
@@ -234,8 +189,10 @@ void loop() {
         Serial.print("🎶 Reproduciendo: ");
         Serial.println(nombresAnimales[i]);
         
-        reproducirSonido(sonidos[i]);
-        enviarDatosESP_NOW("animal", nombresAnimales[i]);
+        myDFPlayer.play(sonidos[i]);
+        
+        // ENVIAR A PANTALLA TFT (si ESP-NOW está listo)
+        enviarDatosESP_NOW("animal", nombresAnimales[i], i+1);
         
         break;
       }
@@ -257,30 +214,28 @@ void loop() {
       Serial.print("🎨 Botón presionado: ");
       Serial.println(botones[i].nombre);
       
-      reproducirSonido(botones[i].archivoSonido);
-      enviarDatosESP_NOW("color", botones[i].nombre);
+      myDFPlayer.play(botones[i].archivoSonido);
+      
+      // ENVIAR COLOR A PANTALLA TFT (si ESP-NOW está listo)
+      enviarDatosESP_NOW("color", botones[i].nombre, i+16);
 
       unsigned long tiempoInicio = millis();
       while (millis() - tiempoInicio < 2000) {
-        // Control de volumen mientras el botón está activo
-        if (!MODO_PRUEBA && dfPlayerDisponible) {
-          int lecturaPot = analogRead(POT_PIN);
-          int volTemp = map(lecturaPot, 0, 4095, 0, 30);
-          if (volTemp != volumenActual) {
-            volumenActual = volTemp;
-            myDFPlayer.volume(volumenActual);
-          }
+        // Anti-rebote y permitir control de volumen mientras tanto
+        int lecturaPot = analogRead(POT_PIN);
+        int volTemp = map(lecturaPot, 0, 4095, 0, 30);
+        if (volTemp != volumenActual) {
+          volumenActual = volTemp;
+          myDFPlayer.volume(volumenActual);
         }
         delay(10);
       }
 
       digitalWrite(botones[i].pinLed, LOW);
 
-      // Espera a que se suelte el botón
+      // Espera a que se suelte el botón para evitar múltiples lecturas
       while (digitalRead(botones[i].pinBoton) == LOW);
       delay(100);
     }
   }
-  
-  delay(50);
 }

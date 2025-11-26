@@ -1,0 +1,33 @@
+{
+    "configurations": [
+        {
+            "name": "Win32",
+            "includePath": [
+                "${workspaceFolder}/**",
+                "${env:USERPROFILE}/AppData/Local/Arduino15/packages/esp32/**",
+                "${env:USERPROFILE}/AppData/Local/Arduino15/packages/arduino/hardware/esp32/**",
+                "${env:USERPROFILE}/Documents/Arduino/libraries/**"
+            ],
+            "defines": [
+                "_DEBUG",
+                "UNICODE",
+                "_UNICODE"
+            ],
+            "windowsSdkVersion": "10.0.19041.0",
+            "compilerPath": "cl.exe",
+            "cStandard": "c17",
+            "cppStandard": "c++17",
+            "intelliSenseMode": "windows-msvc-x64",
+            "browse": {
+                "path": [
+                    "${workspaceFolder}/**",
+                    "${env:USERPROFILE}/AppData/Local/Arduino15/packages/esp32/**",
+                    "${env:USERPROFILE}/AppData/Local/Arduino15/packages/arduino/hardware/esp32/**",
+                    "${env:USERPROFILE}/Documents/Arduino/libraries/**"
+                ],
+                "limitSymbolsToIncludedHeaders": true
+            }
+        }
+    ],
+    "version": 4
+}

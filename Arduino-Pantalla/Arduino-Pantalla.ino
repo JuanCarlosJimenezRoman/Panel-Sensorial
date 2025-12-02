@@ -5,6 +5,15 @@
 MCUFRIEND_kbv tft;
 #define SD_CS 10
 
+// ===============================
+//    CONFIGURACIÓN
+// ===============================
+const int CODIGO_MIN = 1;
+const int CODIGO_MAX = 56;
+
+// ===============================
+//    SETUP
+// ===============================
 void setup() {
   Serial.begin(9600);
 
@@ -21,109 +30,76 @@ void setup() {
     while (1);
   }
 
-  mostrarBMP("/imagen1.bmp"); // Imagen inicial
-  Serial.println(">> Sistema listo. Esperando comandos...");
+  mostrarBMP("/img1.bmp");
+
+  Serial.println(">> Sistema listo. Esperando codigos...");
 }
 
+// ===============================
+//    LOOP
+// ===============================
 void loop() {
   if (Serial.available()) {
     String cmd = Serial.readStringUntil('\n');
     cmd.trim();
     
-    Serial.print(">> Recibido: ");
-    Serial.println(cmd);
-    
-    mostrarImagenSegunComando(cmd);
+    if (cmd.length() > 0) {
+      int codigo = cmd.toInt();
+      
+      if (codigo >= CODIGO_MIN && codigo <= CODIGO_MAX) {
+        Serial.print(">> Codigo recibido: ");
+        Serial.println(codigo);
+        mostrarImagenPorCodigo(codigo);
+      } else if (codigo > 0) {
+        Serial.print(">> Codigo fuera de rango (");
+        Serial.print(CODIGO_MIN);
+        Serial.print("-");
+        Serial.print(CODIGO_MAX);
+        Serial.print("): ");
+        Serial.println(codigo);
+      } else {
+        Serial.print(">> Comando invalido: ");
+        Serial.println(cmd);
+      }
+    }
   }
 }
 
 // ===============================
-//    SWITCH-CASE SIMPLE
+//    MOSTRAR IMAGEN POR CÓDIGO
 // ===============================
-void mostrarImagenSegunComando(String comando) {
-  comando.toLowerCase(); // Convertir a minúsculas
+void mostrarImagenPorCodigo(int codigo) {
+  // Generar nombre de archivo dinámicamente
+  char filename[13]; // Suficiente para "/0001.bmp" + null terminator
   
-  if (comando == "vaca") {
-    mostrarBMP("/vaca.bmp");
+  if (codigo < 10) {
+    sprintf(filename, "/000%d.bmp", codigo);
+  } else if (codigo < 100) {
+    sprintf(filename, "/00%d.bmp", codigo);
+  } else {
+    sprintf(filename, "/0%d.bmp", codigo);
   }
-  else if (comando == "perro") {
-    mostrarBMP("/perro.bmp");
-  }
-  else if (comando == "caballo") {
-    mostrarBMP("/caballo.bmp");
-  }
-  else if (comando == "elefante") {
-    mostrarBMP("/elefante.bmp");
-  }
-  else if (comando == "gallo") {
-    mostrarBMP("/gallo.bmp");
-  }
-  else if (comando == "tigre") {
-    mostrarBMP("/tigre.bmp");
-  }
-  else if (comando == "pajaro") {
-    mostrarBMP("/pajaro.bmp");
-  }
-  else if (comando == "cabra") {
-    mostrarBMP("/cabra.bmp");
-  }
-  else if (comando == "cerdo") {
-    mostrarBMP("/cerdo.bmp");
-  }
-  else if (comando == "mono") {
-    mostrarBMP("/mono.bmp");
-  }
-  else if (comando == "piano") {
-    mostrarBMP("/piano.bmp");
-  }
-  else if (comando == "trompeta") {
-    mostrarBMP("/trompeta.bmp");
-  }
-  else if (comando == "guitarra") {
-    mostrarBMP("/guitarra.bmp");
-  }
-  else if (comando == "tambores") {
-    mostrarBMP("/tambores.bmp");
-  }
-  else if (comando == "acordeon") {
-    mostrarBMP("/acordeon.bmp");
-  }
-  else if (comando == "rojo") {
-    mostrarBMP("/rojo.bmp");
-  }
-  else if (comando == "azul") {
-    mostrarBMP("/azul.bmp");
-  }
-  else if (comando == "verde") {
-    mostrarBMP("/verde.bmp");
-  }
-  else if (comando == "amarillo") {
-    mostrarBMP("/amarillo.bmp");
-  }
-  else if (comando == "naranja") {
-    mostrarBMP("/naranja.bmp");
-  }
-  else if (comando == "violeta") {
-    mostrarBMP("/violeta.bmp");
-  }
-  else {
-    Serial.print(">> Comando no reconocido: ");
-    Serial.println(comando);
-  }
+  
+  mostrarBMP(filename);
 }
+
+// ... resto de las funciones (mostrarBMP, leer16, leer32, mostrarError) permanecen igual
 
 // ===============================
 //    FUNCIÓN MOSTRAR BMP
 // ===============================
 void mostrarBMP(const char *filename) {
+  Serial.print(">> Intentando abrir: ");
+  Serial.println(filename);
+  
   File bmpFile = SD.open(filename);
   if (!bmpFile) {
-    Serial.print(">> Error abriendo: ");
-    Serial.println(filename);
+    Serial.println(">> ERROR: No se pudo abrir el archivo");
     return;
   }
 
   if (bmpFile.read() != 'B' || bmpFile.read() != 'M') {
+    Serial.println(">> ERROR: No es un archivo BMP válido");
     bmpFile.close();
     return;
   }
@@ -134,8 +110,14 @@ void mostrarBMP(const char *filename) {
   int bmpWidth = leer32(bmpFile);
   int bmpHeight = leer32(bmpFile);
   
+  Serial.print(">> Dimensiones: ");
+  Serial.print(bmpWidth);
+  Serial.print("x");
+  Serial.println(bmpHeight);
+  
   bmpFile.seek(28);
   if (leer16(bmpFile) != 24) {
+    Serial.println(">> ERROR: Solo BMP de 24 bits son soportados");
     bmpFile.close();
     return;
   }
@@ -156,7 +138,7 @@ void mostrarBMP(const char *filename) {
   }
 
   bmpFile.close();
-  Serial.print(">> Mostrando: ");
+  Serial.print(">> Exito: Mostrando ");
   Serial.println(filename);
 }
 
